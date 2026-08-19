@@ -11,6 +11,7 @@ python -m PyInstaller --noconfirm --clean --windowed `
     --name MetaMage --icon "$root\assets\icon.ico" `
     --add-data "$root\assets\icon.ico;." `
     --paths app `
+    --hidden-import pypdf `
     --exclude-module tkinter --exclude-module unittest `
     --exclude-module pydoc --exclude-module pytest `
     --distpath build\dist --workpath build\work --specpath build `

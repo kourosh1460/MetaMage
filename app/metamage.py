@@ -1,4 +1,7 @@
-"""MetaMage - strip metadata from images. Windows app, iOS-styled UI."""
+"""MetaMage - strip metadata from images, documents and text.
+
+Windows app, iOS-styled UI.
+"""
 
 from __future__ import annotations
 
@@ -22,7 +25,7 @@ import scrub
 import theme as T
 
 APP_NAME = "MetaMage"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 ORG = "MetaMage"
 
 
@@ -122,13 +125,13 @@ class DropZone(QFrame):
         self.glyph = QLabel()
         self.glyph.setAlignment(Qt.AlignCenter)
         self.glyph.setFixedHeight(64)
-        self.head = QLabel("Drop images here")
+        self.head = QLabel("Drop files here")
         self.head.setObjectName("title")
         self.head.setAlignment(Qt.AlignCenter)
         self.sub = QLabel("or click to choose files")
         self.sub.setObjectName("secondary")
         self.sub.setAlignment(Qt.AlignCenter)
-        self.note = QLabel("JPEG · PNG · WebP · TIFF · GIF · BMP")
+        self.note = QLabel("Images · Word · Excel · PowerPoint · PDF · Text")
         self.note.setObjectName("tertiary")
         self.note.setAlignment(Qt.AlignCenter)
 
@@ -155,15 +158,27 @@ class DropZone(QFrame):
         c = QColor(pal["blue"])
         p.setPen(QPen(c, 2.4, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         p.setBrush(Qt.NoBrush)
-        p.drawRoundedRect(QRectF(7, 11, 42, 34), 8, 8)
-        p.drawEllipse(QRectF(15, 18, 7, 7))
-        path = QPainterPath()
-        path.moveTo(11, 41)
-        path.lineTo(22, 30)
-        path.lineTo(30, 37)
-        path.lineTo(37, 29)
-        path.lineTo(46, 41)
-        p.drawPath(path)
+        page = QPainterPath()
+        page.moveTo(12, 7)
+        page.lineTo(32, 7)
+        page.lineTo(43, 18)
+        page.lineTo(43, 47)
+        page.lineTo(12, 47)
+        page.closeSubpath()
+        p.drawPath(page)
+        fold = QPainterPath()
+        fold.moveTo(32, 7)
+        fold.lineTo(32, 18)
+        fold.lineTo(43, 18)
+        p.drawPath(fold)
+        p.drawEllipse(QRectF(18, 24, 5, 5))
+        scene = QPainterPath()
+        scene.moveTo(17, 41)
+        scene.lineTo(23, 34)
+        scene.lineTo(28, 38)
+        scene.lineTo(33, 31)
+        scene.lineTo(39, 41)
+        p.drawPath(scene)
         p.end()
         return pm
 
@@ -267,6 +282,82 @@ class Badge(QWidget):
             p.drawEllipse(QRectF(8.5, 8.5, 5, 5))
 
 
+class Switch(QAbstractButton):
+    """iOS toggle."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.palette_ = T.LIGHT
+        self._knob = 0.0
+        self.setCheckable(True)
+        self.setFixedSize(46, 28)
+        self.setCursor(Qt.PointingHandCursor)
+        self.setFocusPolicy(Qt.NoFocus)
+        self._anim = QPropertyAnimation(self, b"knob", self)
+        self._anim.setDuration(170)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)
+        self.toggled.connect(self._slide)
+
+    def _get_knob(self) -> float:
+        return self._knob
+
+    def _set_knob(self, v: float):
+        self._knob = v
+        self.update()
+
+    knob = Property(float, _get_knob, _set_knob)
+
+    def _slide(self, on: bool):
+        self._anim.stop()
+        self._anim.setStartValue(self._knob)
+        self._anim.setEndValue(1.0 if on else 0.0)
+        self._anim.start()
+
+    def setChecked(self, on: bool):
+        super().setChecked(on)
+        self._knob = 1.0 if on else 0.0
+        self.update()
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.Antialiasing)
+        pal = self.palette_
+        track = QColor(pal["green"]) if self._knob > 0.5 else QColor(pal["fill"])
+        if 0.0 < self._knob < 1.0:
+            a, b = QColor(pal["fill"]), QColor(pal["green"])
+            track = QColor(
+                int(a.red() + (b.red() - a.red()) * self._knob),
+                int(a.green() + (b.green() - a.green()) * self._knob),
+                int(a.blue() + (b.blue() - a.blue()) * self._knob))
+        p.setPen(Qt.NoPen)
+        p.setBrush(track)
+        p.drawRoundedRect(QRectF(0, 2, 46, 24), 12, 12)
+        x = 3 + self._knob * 20
+        p.setBrush(QColor("#FFFFFF"))
+        p.drawEllipse(QRectF(x, 5, 18, 18))
+
+
+class OptionRow(QFrame):
+    def __init__(self, title: str, sub: str, parent=None):
+        super().__init__(parent)
+        self.setFixedHeight(54)
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(14, 6, 12, 6)
+        lay.setSpacing(10)
+        col = QVBoxLayout()
+        col.setSpacing(1)
+        col.setContentsMargins(0, 0, 0, 0)
+        self.title = QLabel(title)
+        self.title.setObjectName("rowTitle")
+        self.sub = QLabel(sub)
+        self.sub.setObjectName("rowSub")
+        col.addWidget(self.title)
+        col.addWidget(self.sub)
+        lay.addLayout(col, 1)
+        self.switch = Switch()
+        lay.addWidget(self.switch, 0, Qt.AlignVCenter)
+
+
 class FileRow(QFrame):
     def __init__(self, path: Path, palette: dict, parent=None):
         super().__init__(parent)
@@ -345,8 +436,23 @@ class FileRow(QFrame):
             p.drawPixmap(QRectF((side - w) / 2, (side - h) / 2, w, h), pm,
                          QRectF(0, 0, pm.width(), pm.height()))
         else:
-            p.setPen(QPen(QColor(pal["label3"]), 1.6))
-            p.drawRoundedRect(QRectF(12, 14, 20, 16), 3, 3)
+            p.setPen(QPen(QColor(pal["blue"]), 1.5))
+            page = QPainterPath()
+            page.moveTo(13, 8)
+            page.lineTo(25, 8)
+            page.lineTo(31, 14)
+            page.lineTo(31, 36)
+            page.lineTo(13, 36)
+            page.closeSubpath()
+            p.drawPath(page)
+            p.drawLine(QPoint(25, 8), QPoint(25, 14))
+            p.drawLine(QPoint(25, 14), QPoint(31, 14))
+            label = self.path.suffix.lstrip(".").upper()[:4]
+            f = QFont()
+            f.setPointSizeF(6.0 if len(label) > 3 else 7.0)
+            f.setBold(True)
+            p.setFont(f)
+            p.drawText(QRectF(11, 20, 22, 12), Qt.AlignCenter, label)
         p.end()
         return out
 
@@ -358,14 +464,21 @@ class FileRow(QFrame):
             self.sub.setStyleSheet(f"color:{pal['red']};")
             return
         self.badge.set_state("done")
-        kinds = [k for k in res.get("kinds", []) if k]
+        kinds = list(dict.fromkeys(k for k in res.get("kinds", []) if k))
         bits = []
         if kinds:
-            bits.append(" · ".join(dict.fromkeys(kinds))[:44])
+            text = " · ".join(kinds[:3])
+            if len(kinds) > 3:
+                text += f" +{len(kinds) - 3}"
+            bits.append(text)
             tags = res.get("tags", 0)
-            bits.append(f"{tags} tags removed" if tags else "removed")
+            unit = res.get("unit", "tags")
+            if tags:
+                bits.append(f"{tags} {unit if tags != 1 else unit.rstrip('s')}")
         else:
             bits.append("No metadata found")
+        if res.get("marks"):
+            bits.append(f"{res['marks']} hidden")
         if res.get("saved"):
             bits.append(f"−{human(res['saved'])}")
         self.sub.setText("  ·  ".join(bits))
@@ -380,9 +493,10 @@ class Worker(QObject):
     one = Signal(int, dict)
     done = Signal()
 
-    def __init__(self, jobs):
+    def __init__(self, jobs, opts):
         super().__init__()
         self.jobs = jobs
+        self.opts = opts
         self._stop = False
 
     @Slot()
@@ -390,7 +504,7 @@ class Worker(QObject):
         for i, (src, dst) in enumerate(self.jobs):
             if self._stop:
                 break
-            self.one.emit(i, scrub.scrub_file(src, dst))
+            self.one.emit(i, scrub.scrub_file(src, dst, self.opts))
         self.done.emit()
 
 
@@ -403,6 +517,8 @@ class Main(QWidget):
         self.settings = QSettings(ORG, APP_NAME)
         self.mode = self.settings.value("theme", "system")
         self.out_mode = self.settings.value("out_mode", "sub")
+        self.watermark = self.settings.value("watermark", True, type=bool)
+        self.typography = self.settings.value("typography", False, type=bool)
         self.out_dir = self.settings.value("out_dir", "")
         self.rows: list[FileRow] = []
         self.thread: QThread | None = None
@@ -438,7 +554,7 @@ class Main(QWidget):
         t = QLabel(APP_NAME)
         t.setObjectName("largeTitle")
         t.setFixedHeight(34)
-        st = QLabel("Erase metadata from your images")
+        st = QLabel("Erase metadata from images and documents")
         st.setObjectName("secondary")
         st.setFixedHeight(20)
         titles.addWidget(t)
@@ -496,6 +612,33 @@ class Main(QWidget):
         self.scroll.setWidget(holder)
         self.scroll.hide()
         root.addWidget(self.scroll, 1)
+
+        # text options (shown when the queue holds text-bearing files)
+        self.opts_card = QFrame()
+        self.opts_card.setObjectName("card")
+        ov = QVBoxLayout(self.opts_card)
+        ov.setContentsMargins(0, 0, 0, 0)
+        ov.setSpacing(0)
+        self.opt_mark = OptionRow(
+            "Erase hidden text markers",
+            "Zero-width, bidi and tag characters, odd spacing")
+        osep = QFrame()
+        osep.setObjectName("sep")
+        osep.setFixedHeight(1)
+        self.opt_typo = OptionRow(
+            "Normalise typography",
+            "Curly quotes, dashes and ellipses to plain ASCII")
+        ov.addWidget(self.opt_mark)
+        ov.addWidget(osep)
+        ov.addWidget(self.opt_typo)
+        self.opt_mark.switch.setChecked(self.watermark)
+        self.opt_typo.switch.setChecked(self.typography)
+        self.opt_mark.switch.toggled.connect(
+            lambda v: self.settings.setValue("watermark", v))
+        self.opt_typo.switch.toggled.connect(
+            lambda v: self.settings.setValue("typography", v))
+        self.opts_card.hide()
+        root.addWidget(self.opts_card)
 
         # footer
         self.progress = Progress()
@@ -559,8 +702,11 @@ class Main(QWidget):
         self.progress.update()
         for r in self.rows:
             r.set_palette(pal)
-        for s in self.card.findChildren(QFrame, "sep"):
+        for s in self.findChildren(QFrame, "sep"):
             s.setStyleSheet(f"background:{pal['separator']};")
+        for sw in self.findChildren(Switch):
+            sw.palette_ = pal
+            sw.update()
         T.apply_titlebar(int(self.winId()), pal is T.DARK)
 
     def showEvent(self, e):
@@ -576,9 +722,17 @@ class Main(QWidget):
         self.add_paths([u.toLocalFile() for u in e.mimeData().urls()])
 
     def browse(self):
-        exts = " ".join("*" + x for x in sorted(scrub.SUPPORTED))
+        def pat(exts):
+            return " ".join("*" + x for x in sorted(exts))
+
+        filters = ";;".join((
+            f"All supported ({pat(scrub.SUPPORTED)})",
+            f"Images ({pat(scrub.IMAGES)})",
+            f"Documents ({pat(scrub.DOCS - scrub.PLAIN_TEXT)})",
+            f"Text ({pat(scrub.PLAIN_TEXT)})",
+            "All files (*)"))
         files, _ = QFileDialog.getOpenFileNames(
-            self, "Choose images", str(Path.home()), f"Images ({exts});;All files (*)")
+            self, "Choose files", str(Path.home()), filters)
         if files:
             self.add_paths(files)
 
@@ -599,7 +753,7 @@ class Main(QWidget):
             if found:
                 self.status.setText("Already added")
             elif paths:
-                self.status.setText("No supported images found")
+                self.status.setText("No supported files found")
             return
 
         if self.rows and any(r.result for r in self.rows):
@@ -635,9 +789,11 @@ class Main(QWidget):
         self.drop.setVisible(n == 0)
         self.scroll.setVisible(n > 0)
         self.list_head.setVisible(n > 0)
-        self.count_lbl.setText(f"{n} image{'s' if n != 1 else ''}")
+        self.count_lbl.setText(f"{n} file{'s' if n != 1 else ''}")
+        self.opts_card.setVisible(
+            any(r.path.suffix.lower() in scrub.TEXTUAL for r in self.rows))
         self.go.setEnabled(n > 0)
-        self.go.setText("Clean Image" if n == 1 else f"Clean {n} Images" if n else "Clean Images")
+        self.go.setText("Clean File" if n == 1 else f"Clean {n} Files" if n else "Clean Files")
 
     # ---------------------------------------------------------- output
     def refresh_out_btn(self):
@@ -691,6 +847,7 @@ class Main(QWidget):
         self.add_btn.setEnabled(False)
         self.clear_btn.setEnabled(False)
         self.out_btn.setEnabled(False)
+        self.opts_card.setEnabled(False)
         self.open_btn.hide()
         self.progress.set_value(0)
         self.progress.show()
@@ -699,7 +856,9 @@ class Main(QWidget):
         self.total = len(jobs)
         self.done_n = 0
         self.thread = QThread(self)
-        self.worker = Worker(jobs)
+        self.worker = Worker(jobs, {
+            "watermark": self.opt_mark.switch.isChecked(),
+            "typography": self.opt_typo.switch.isChecked()})
         self.worker.moveToThread(self.thread)
         self.thread.started.connect(self.worker.run)
         self.worker.one.connect(self.on_one)
@@ -724,6 +883,7 @@ class Main(QWidget):
         ok = [r for r in self.rows if r.result and r.result.get("ok")]
         bad = len(self.rows) - len(ok)
         stripped = sum(1 for r in ok if r.result.get("kinds"))
+        marks = sum(r.result.get("marks", 0) for r in ok)
         saved = sum(r.result.get("saved", 0) for r in ok)
 
         self.progress.hide()
@@ -731,10 +891,13 @@ class Main(QWidget):
         self.add_btn.setEnabled(True)
         self.clear_btn.setEnabled(True)
         self.out_btn.setEnabled(True)
+        self.opts_card.setEnabled(True)
         self.go.setText("Clean Again")
         self.open_btn.show()
 
         msg = f"Cleaned {len(ok)} · metadata found in {stripped}"
+        if marks:
+            msg += f" · {marks} hidden markers"
         if saved:
             msg += f" · {human(saved)} saved"
         if bad:
@@ -765,7 +928,7 @@ def run_uninstall() -> int:
     box.setStyleSheet(T.stylesheet(pal) + f"QMessageBox{{background:{pal['bg']};}}")
     box.setWindowTitle(f"Uninstall {APP_NAME}")
     box.setText(f"Remove {APP_NAME} from this PC?")
-    box.setInformativeText("Your cleaned images are not affected.")
+    box.setInformativeText("Your cleaned files are not affected.")
     box.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
     box.setDefaultButton(QMessageBox.No)
     if box.exec() != QMessageBox.Yes:

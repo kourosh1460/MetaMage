@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 APP = "MetaMage"
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 PUBLISHER = "MetaMage"
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\MetaMage"
 
@@ -161,7 +161,7 @@ def gui() -> int:
         tk.Label(root, text="", bg=C["bg"]).pack(pady=20)
 
     tk.Label(root, text=APP, font=f_title, bg=C["bg"], fg=C["label"]).pack()
-    tk.Label(root, text=f"Version {VERSION}   ·   Erase metadata from images",
+    tk.Label(root, text=f"Version {VERSION}   ·   Erase metadata from files",
              font=f_body, bg=C["bg"], fg=C["label2"]).pack(pady=(4, 0))
 
     card = tk.Frame(root, bg=C["card"], highlightthickness=1,

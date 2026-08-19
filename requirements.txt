@@ -1,3 +1,4 @@
 PySide6-Essentials>=6.7
 pillow>=10.0
+pypdf>=4.0
 pyinstaller>=6.0

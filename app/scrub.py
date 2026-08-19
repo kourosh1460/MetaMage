@@ -11,10 +11,16 @@ import os
 import struct
 from pathlib import Path
 
-SUPPORTED = {
+import scrub_doc
+
+IMAGES = {
     ".jpg", ".jpeg", ".jpe", ".jfif",
     ".png", ".webp", ".tif", ".tiff", ".bmp", ".gif",
 }
+DOCS = scrub_doc.SUPPORTED
+TEXTUAL = scrub_doc.TEXTUAL
+PLAIN_TEXT = scrub_doc.PLAIN | scrub_doc.MARKUP
+SUPPORTED = IMAGES | DOCS
 
 # ---------------------------------------------------------------- JPEG
 
@@ -243,11 +249,14 @@ def verify(path: Path) -> bool:
     return True
 
 
-def scrub_file(src: Path, dst: Path) -> dict:
+def scrub_file(src: Path, dst: Path, opts: dict | None = None) -> dict:
     """Write a metadata-free copy of *src* to *dst*. Never touches *src*."""
     src, dst = Path(src), Path(dst)
-    res = {"ok": False, "kinds": [], "dropped": 0, "gps": False,
-           "lossless": True, "saved": 0, "out": str(dst), "error": ""}
+    if src.suffix.lower() in DOCS:
+        return scrub_doc.scrub_file(src, dst, opts)
+    res = {"ok": False, "kinds": [], "dropped": 0, "gps": False, "marks": 0,
+           "lossless": True, "saved": 0, "out": str(dst), "error": "",
+           "unit": "tags"}
     try:
         pre = probe(src)
         res["gps"] = pre["gps"]
